@@ -120,7 +120,7 @@ function addImgs(id,i){many(i,a=>{const p=S.products.find(p=>p.id===id);p.imgs=(
 function delImg(id,j){const p=S.products.find(p=>p.id===id);p.imgs.splice(j,1);save();render()}
 function stk(id,v){S.products.find(p=>p.id===id).stock=Math.max(0,Math.floor(v)||0);save()}
 const logo=(s,id)=>`<svg viewBox="0 0 64 64" width="${s}" height="${s}" aria-hidden="true"><defs><linearGradient id="lg${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#0f766e"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg${id})"/><path d="M10 30 32 14l22 16v22H10z" fill="#fff"/><rect x="24" y="38" width="16" height="14" rx="2" fill="#0f766e"/><path d="M32 5c7 0 11 4 11 10-7 0-11-4-11-10z" fill="#fde68a"/><path d="M32 5c-7 0-11 4-11 10 7 0 11-4 11-10z" fill="#86efac"/></svg>`;
-const heroV=()=>`<div class="hero">${logo(96,"x")}<h1>الربيع</h1><p>للتجارة بالجملة والتوزيع</p><div class="chips"><span>🏪 أصحاب المحلات</span><span>💊 الصيدليات</span><span>🏬 المخازن</span></div></div>`;
+const heroV=()=>`<div class="hero">${logo(96,"x")}<h1>الربيع</h1><p>للتجارة بالجملة والتوزيع</p><div class="chips"><span>🏪 أصحاب المحلات</span><span>💊 الصيدليات</span><span>🏬 المخازن</span></div>${instB()}</div>`;
 const monthCount=id=>{const n=new Date();return S.orders.filter(o=>{const d=new Date(o.id);return o.tid===id&&o.status!=="cancel"&&d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear()}).length};
 const dp0=()=>monthCount(S.me.id)>=S.cfg.n?S.cfg.pct:0;
 const net=()=>Math.round(cartTotal()*(100-dp0())/100);
@@ -135,6 +135,11 @@ function cf(k,v){S.cfg[k]=Math.max(k==="pct"?0:1,v||0);save()}
 const wa=(t,n)=>{let p=String(t.phone).replace(/\D/g,"");if(p.startsWith("0"))p="20"+p.slice(1);const c=S.cfg,m=`أهلاً ${t.name}، معاك الربيع 🌿 فاكرينك! اطلب دلوقتي من الموقع. لو كمّلت ${c.n} طلبات في الشهر هتاخد خصم ${c.pct}% على طلباتك.${n?` لحد دلوقتي عملت ${n} طلب الشهر ده.`:""} ${location.origin+location.pathname}`;return "https://wa.me/"+p+"?text="+encodeURIComponent(m)};
 function promoV(){const c=S.cfg,list=S.traders.filter(t=>t.status==="active").map(t=>{const os=S.orders.filter(o=>o.tid===t.id&&o.status!=="cancel"),last=os.length?Math.max(...os.map(o=>o.id)):t.id;return{t,d:Math.floor((Date.now()-last)/864e5),n:monthCount(t.id)}}).filter(x=>x.d>=c.days).sort((a,b)=>b.d-a.d);
  return `<div class="card"><h2>إعدادات العرض</h2><label>رقم واتساب صاحب المخزن (لاستقبال الطلبات)</label><input type="tel" inputmode="tel" placeholder="مثال: 01012345678" value="${c.wa||""}" onchange="cfw(this.value)"><label>عدد الطلبات في الشهر عشان يتفعّل الخصم</label><input type="number" min="1" value="${c.n}" onchange="cf('n',+this.value)"><label>نسبة الخصم %</label><input type="number" min="0" max="50" value="${c.pct}" onchange="cf('pct',+this.value)"><label>نفكّر التاجر بعد كام يوم من آخر طلب</label><input type="number" min="1" value="${c.days}" onchange="cf('days',+this.value)"></div><div class="card"><h2>تجار محتاجين تذكير (${list.length})</h2>${list.length?list.map(x=>`<div class="row"><div><b>${esc(x.t.name)}</b><div class="mut">من آخر طلب (أو التسجيل): ${x.d} يوم · طلبات الشهر: ${x.n}</div></div><a class="wa" target="_blank" rel="noopener" href="${wa(x.t,x.n)}">📲 واتساب</a></div>`).join(""):'<span class="mut">كل التجار طلبوا قريب 👌</span>'}</div>`}
+let instEv=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEv=e;render()});
+addEventListener("appinstalled",()=>{instEv=null;render()});
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent),isStd=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+const instB=()=>isStd?"":instEv?`<button class="s inst" onclick="instEv.prompt()">📲 ثبّت التطبيق على موبايلك</button>`:isIOS?`<div class="hint">على الآيفون: دوس Share ثم Add to Home Screen</div>`:"";
 function tr(id,s){S.traders.find(t=>t.id===id).status=s;save();render()}
 function pr(id,k,v){S.products.find(p=>p.id===id).prices[k]=v;save()}
 function tt(id,v){S.traders.find(t=>t.id===id).tier=v;save()}

@@ -105,4 +105,5 @@ async function enablePush(){
 function autoPush(){if("Notification" in window&&Notification.permission==="granted")saveToken().catch(e=>console.error(e))}
 
 window.FB={sync,login,ownerLogin,register,logout,enablePush};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("firebase-messaging-sw.js").catch(e=>console.error(e));
 onAuthStateChanged(auth,u=>{if(u&&!role&&!busy)enter(u).then(m=>{if(m){S.err=m;render()}})});
