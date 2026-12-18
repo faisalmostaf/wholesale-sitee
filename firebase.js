@@ -1,5 +1,6 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getMessaging,getToken,isSupported} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 import {getFirestore,collection,doc,getDoc,setDoc,deleteDoc,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app=initializeApp({
@@ -69,20 +70,39 @@ async function enter(user,ownerOnly){
   const adm=(await getDoc(doc(db,"admins",user.uid))).exists();
   if(ownerOnly&&!adm){await signOut(auth);return "ده مش حساب صاحب المخزن"}
   uid=user.uid;
-  if(adm){role="owner";S.me={name:"صاحب المخزن",owner:true,uid};startOwner();go("owner","orders");return ""}
+  if(adm){role="owner";S.me={name:"صاحب المخزن",owner:true,uid};startOwner();go("owner","orders");autoPush();return ""}
   const t=await getDoc(doc(db,"traders",uid));
   if(!t.exists()){await signOut(auth);return "الحساب ده مش متسجل كتاجر"}
   const x=t.data();
   if(x.status==="pending"){await signOut(auth);return "حسابك لسه تحت المراجعة"}
   if(x.status!=="active"){await signOut(auth);return "الحساب موقوف"}
-  role="trader";S.me=x;S.traders=[x];startTrader(x);go("trader","cat");return ""}
+  role="trader";S.me=x;S.traders=[x];startTrader(x);go("trader","cat");autoPush();return ""}
 async function login(phone,pw){busy=true;try{const c=await signInWithEmailAndPassword(auth,phone.replace(/\D/g,"")+DOM,pw);return await enter(c.user)}catch(e){return msg(e)}finally{busy=false}}
 async function ownerLogin(u,pw){busy=true;try{const c=await signInWithEmailAndPassword(auth,u.includes("@")?u:u+DOM,pw);return await enter(c.user,true)}catch(e){return msg(e)}finally{busy=false}}
 async function register(f){busy=true;try{
   const c=await createUserWithEmailAndPassword(auth,f.phone.replace(/\D/g,"")+DOM,f.pw);
   await setDoc(doc(db,"traders",c.user.uid),{uid:c.user.uid,id:Date.now(),name:f.name,owner:f.owner,phone:f.phone,addr:f.addr,tier:f.tier,status:"pending",limit:0});
   await signOut(auth);return ""}catch(e){return msg(e)}finally{busy=false}}
-async function logout(){unsubs.forEach(f=>f());unsubs=[];role=null;uid=null;reset();try{await signOut(auth)}catch(e){}}
+async function logout(){if(curToken){try{await deleteDoc(doc(db,"fcmTokens",curToken))}catch(e){}curToken=null}unsubs.forEach(f=>f());unsubs=[];role=null;uid=null;reset();try{await signOut(auth)}catch(e){}}
 
-window.FB={sync,login,ownerLogin,register,logout};
+/* ---- الإشعارات (FCM) ---- */
+const VAPID="PUT_YOUR_VAPID_KEY_HERE";   // من Firebase: Project settings > Cloud Messaging > Web Push certificates
+let curToken=null;
+async function saveToken(){
+  if(!VAPID||VAPID.startsWith("PUT_"))throw new Error("مفتاح VAPID لسه مش متحط");
+  const reg=await navigator.serviceWorker.register("firebase-messaging-sw.js");
+  const t=await getToken(getMessaging(app),{vapidKey:VAPID,serviceWorkerRegistration:reg});
+  if(!t)return;
+  curToken=t;
+  await setDoc(doc(db,"fcmTokens",t),{uid,token:t,role,updated:Date.now()})}
+async function enablePush(){
+  try{
+    if(!("Notification" in window)||!(await isSupported())){notify("المتصفح ده مش بيدعم الإشعارات. على الآيفون ثبّت الموقع على الشاشة الرئيسية الأول.");return}
+    const p=await Notification.requestPermission();
+    if(p!=="granted"){notify("لازم تسمح بالإشعارات من إعدادات المتصفح");render();return}
+    await saveToken();notify("تم تفعيل الإشعارات على الجهاز ده");render()
+  }catch(e){console.error(e);notify("مقدرتش أفعّل الإشعارات: "+(e.code||e.message))}}
+function autoPush(){if("Notification" in window&&Notification.permission==="granted")saveToken().catch(e=>console.error(e))}
+
+window.FB={sync,login,ownerLogin,register,logout,enablePush};
 onAuthStateChanged(auth,u=>{if(u&&!role&&!busy)enter(u).then(m=>{if(m){S.err=m;render()}})});
