@@ -3,12 +3,12 @@ let S={products:[],traders:[],orders:[],pays:[],me:null,view:"login",tab:"cat",c
 const KEY="wholesale-demo-v1";
 function load(){try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);S.products=d.products||[];S.traders=d.traders||[];S.orders=d.orders||[];S.pays=d.pays||[];}}catch(e){}
  if(!S.products.length)S.products=[{id:1,name:"شامبو إيفا 400 مل (كرتونة 12)",prices:{w:450,h:480,r:520}},{id:2,name:"صابون فيرتيكس (كرتونة 24)",prices:{w:340,h:360,r:390}},{id:3,name:"كريم ستارفيل (كرتونة 20)",prices:{w:600,h:640,r:690}}];
- S.products.forEach(p=>{if(!p.prices)p.prices={w:p.price,h:p.price,r:p.price};if(p.prices.p==null)p.prices.p=p.prices.r});
+ S.products.forEach(p=>{if(!p.prices)p.prices={w:p.price,h:p.price,r:p.price};if(p.prices.p==null)p.prices.p=p.prices.r;if(!p.imgs)p.imgs=p.img?[p.img]:[];if(p.stock==null)p.stock=p.id<=3?50:0});
  S.traders.forEach(t=>{if(!t.tier)t.tier=t.type==="مخزن"?"h":"r";if(t.limit==null)t.limit=0});}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({products:S.products,traders:S.traders,orders:S.orders,pays:S.pays}))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({products:S.products,traders:S.traders,orders:S.orders,pays:S.pays}))}catch(e){notify("المساحة المتاحة في المتصفح خلصت، قلّل عدد أو حجم الصور")}}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const ST={new:"جديد",prep:"قيد التجهيز",done:"تم التسليم",cancel:"ملغي"};
+const ST={new:"جديد",prep:"مؤكد (قيد التجهيز)",done:"تم التسليم",cancel:"ملغي"};
 const TIERS={w:"مخزن جملة",h:"مخزن توزيع (نص جملة)",r:"صاحب محل",p:"صيدلية"};
 const pz=p=>p.prices[S.me.tier]||0;
 function go(v,t){S.view=v;if(t)S.tab=t;S.err="";render()}
@@ -62,30 +62,36 @@ function traderV(){
  if(S.tab==="my"){const o=S.orders.filter(o=>o.tid===S.me.id).reverse();
   return tabs+(o.length?o.map(orderCard).join(""):`<div class="card mut">مفيش طلبات لسه</div>`)}
  const tot=cartTotal();
- return tabs+`<div class="card"><h2>أسعارك (${TIERS[S.me.tier]})</h2>`+S.products.map(p=>`<div class="row"><div>${esc(p.name)}<div class="mut">${pz(p)} ج للوحدة</div></div>
-  <div><input class="q" type="number" min="0" value="${S.cart[p.id]||0}" onchange="S.cart[${p.id}]=Math.max(0,+this.value||0);render()"></div></div>`).join("")+`</div>
+ return tabs+`<div class="card"><h2>أسعارك (${TIERS[S.me.tier]})</h2>`+S.products.map(p=>`<div class="row"><div class="pr">${imgT(p)}<div>${esc(p.name)}<div class="mut">${pz(p)} ج للوحدة · ${p.stock>0?"متاح "+p.stock:"نفذت الكمية"}</div></div></div>
+  <div><input class="q" type="number" min="0" max="${p.stock||0}" ${p.stock>0?"":"disabled"} value="${S.cart[p.id]||0}" onchange="S.cart[${p.id}]=Math.min(${p.stock||0},Math.max(0,+this.value||0));render()"></div></div>`).join("")+`</div>
   <div class="card"><div class="row"><b>إجمالي الطلب</b><b>${tot} ج</b></div>
   <p class="mut">أقل قيمة للطلب ${MIN_ORDER} ج</p><label>طريقة الدفع</label><select onchange="S.pm=this.value;render()"><option value="cash" ${S.pm=="cash"?"selected":""}>كاش عند الاستلام</option><option value="credit" ${S.pm=="credit"?"selected":""}>أجل (المتاح ${Math.max(0,(tl().limit||0)-bal(S.me.id))} ج)</option></select><input placeholder="ملاحظات على الطلب (اختياري)" value="${esc(S.note)}" onchange="S.note=this.value"><div class="err">${S.err}</div>
   <button onclick="sendOrder()">إرسال الطلب</button></div>`}
-function sendOrder(){const items=S.products.filter(p=>S.cart[p.id]>0).map(p=>({name:p.name,price:pz(p),qty:S.cart[p.id]}));
+function sendOrder(){const items=S.products.filter(p=>S.cart[p.id]>0).map(p=>({pid:p.id,name:p.name,price:pz(p),qty:S.cart[p.id]}));
  const tot=cartTotal();
  if(!items.length){S.err="اختار منتجات الأول";return render()}
+ const bad=S.products.find(p=>S.cart[p.id]>(p.stock||0));if(bad){S.err="الكمية المتاحة من "+bad.name+" أقل من المطلوب";return render()}
  if(tot<MIN_ORDER){S.err="الطلب أقل من الحد الأدنى";return render()}
  if(S.pm==="credit"&&bal(S.me.id)+tot>(tl().limit||0)){S.err="الطلب بيعدّي حد الأجل بتاعك، اختار كاش أو قلّل الكمية";return render()}
  S.orders.push({id:Date.now(),tid:S.me.id,tname:S.me.name,phone:S.me.phone,items,total:tot,status:"new",pm:S.pm,note:S.note.trim(),date:new Date().toLocaleDateString("ar-EG")});
  save();S.cart={};S.note="";S.pm="cash";go("trader","my")}
 function orderCard(o){return `<div class="card"><div class="row"><b>${esc(o.tname)}</b><span class="mut">${o.date} · ${ST[o.status]}</span></div><div class="mut">طلب #${String(o.id).slice(-5)} · ${o.pm==="credit"?"أجل":"كاش"}${o.note?" · "+esc(o.note):""}</div>
  ${o.items.map(i=>`<div class="mut">${esc(i.name)} × ${i.qty}</div>`).join("")}<div class="row"><b>الإجمالي</b><b>${o.total} ج</b></div>
- ${!S.me.owner&&o.status==="new"?`<button class="d" onclick="setSt(${o.id},'cancel')">إلغاء الطلب</button>`:""}${S.me.owner?`<div><select onchange="setSt(${o.id},this.value)">${Object.keys(ST).map(k=>`<option value="${k}" ${o.status===k?"selected":""}>${ST[k]}</option>`).join("")}</select><div class="mut">موبايل: ${esc(o.phone)}</div></div>`:""}</div>`}
-function setSt(id,v){S.orders.find(o=>o.id===id).status=v;save();render()}
+ ${!S.me.owner&&o.status==="new"?`<button class="d" onclick="setSt(${o.id},'cancel')">إلغاء الطلب</button>`:""}${S.me.owner?`<div><select onchange="setSt(${o.id},this.value)">${Object.keys(ST).map(k=>`<option value="${k}" ${o.status===k?"selected":""}>${ST[k]}</option>`).join("")}</select><div class="mut">موبايل: ${esc(o.phone)}</div><div class="mut">الكمية بتتخصم من المخزن لما تختار "مؤكد"</div></div>`:""}</div>`}
+function setSt(id,v){const o=S.orders.find(o=>o.id===id),c=s=>s==="prep"||s==="done",pf=i=>S.products.find(p=>p.id===i.pid)||S.products.find(p=>p.name===i.name);
+ if(c(v)&&!c(o.status)){const bad=o.items.find(i=>{const p=pf(i);return p&&(p.stock||0)<i.qty});
+  if(bad){render();return notify("المتاح من "+bad.name+" مش كافي عشان تأكد الطلب")}
+  o.items.forEach(i=>{const p=pf(i);if(p)p.stock=(p.stock||0)-i.qty})}
+ else if(!c(v)&&c(o.status))o.items.forEach(i=>{const p=pf(i);if(p)p.stock=(p.stock||0)+i.qty});
+ o.status=v;save();render()}
 /* owner */
 function ownerV(){
  const tabs=`<div class="tabs">${[["orders","الطلبات"],["traders","التجار"],["prods","المنتجات"]].map(([k,l])=>`<button class="${S.tab==k?"on":""}" onclick="go('owner','${k}')">${l}${k=="orders"&&nn()?`<span class="badge">${nn()}</span>`:k=="traders"&&np()?`<span class="badge">${np()}</span>`:""}</button>`).join("")}</div>`;
  if(S.tab==="orders"){const o=[...S.orders].reverse();return tabs+(o.length?o.map(orderCard).join(""):`<div class="card mut">مفيش طلبات لسه</div>`)}
  if(S.tab==="traders")return tabs+`<div class="card">`+(S.traders.length?S.traders.map(t=>`<div class="row"><div><b>${esc(t.name)}</b> · ${TIERS[t.tier]}<div class="mut">${esc(t.owner)} · ${esc(t.phone)} · ${esc(t.addr)}</div><div class="mut">مديونية: ${bal(t.id)} ج · حد الأجل: <input class="q" type="number" value="${t.limit||0}" onchange="lm(${t.id},+this.value)"></div><div><input class="q" id="pay${t.id}" type="number" placeholder="دفعة"> <button class="s" onclick="addPay(${t.id})">تسجيل دفعة</button></div></div>
   <div><select onchange="tt(${t.id},this.value)">${Object.keys(TIERS).map(k=>`<option value="${k}" ${t.tier===k?"selected":""}>${TIERS[k]}</option>`).join("")}</select>${t.status==="active"?`<button class="d" onclick="tr(${t.id},'blocked')">إيقاف</button>`:`<button onclick="tr(${t.id},'active')">${t.status==="pending"?"موافقة":"تفعيل"}</button>`}</div></div>`).join(""):`<span class="mut">مفيش تجار مسجلين</span>`)+`</div>`;
- return tabs+`<div class="card"><h2>المنتجات</h2>`+S.products.map(p=>`<div class="row"><div style="width:100%"><b>${esc(p.name)}</b> <button class="d" onclick="dp(${p.id})">حذف</button></div>${Object.keys(TIERS).map(k=>`<div class="mut" style="flex:1;min-width:90px">${TIERS[k]}<input type="number" value="${p.prices[k]}" onchange="pr(${p.id},'${k}',+this.value)"></div>`).join("")}</div>`).join("")+`</div>
- <div class="card"><h2>منتج جديد</h2><input id="pn" placeholder="اسم المنتج"><input id="pw1" type="number" placeholder="سعر مخزن الجملة"><input id="ph1" type="number" placeholder="سعر مخزن التوزيع (نص جملة)"><input id="pr1" type="number" placeholder="سعر صاحب المحل"><input id="pp1" type="number" placeholder="سعر الصيدلية"><button onclick="ap()">إضافة</button></div>`}
+ return tabs+`<div class="card"><h2>المنتجات</h2>`+S.products.map(p=>`<div class="row"><div style="width:100%"><b>${esc(p.name)}</b>${(p.stock||0)<=5?` <span class="badge">${p.stock>0?"قرب يخلص":"نفذ"}</span>`:""} <button class="d" onclick="dp(${p.id})">حذف</button> <label class="fl">📷 إضافة صور<input type="file" accept="image/*" multiple hidden onchange="addImgs(${p.id},this)"></label></div><div style="width:100%">${(p.imgs||[]).map((s,j)=>`<span class="tw"><img class="th" src="${s}" alt=""><button class="d x" onclick="delImg(${p.id},${j})">×</button></span>`).join("")}</div><div class="mut" style="flex:1;min-width:90px">الكمية في المخزن<input type="number" min="0" value="${p.stock||0}" onchange="stk(${p.id},+this.value)"></div>${Object.keys(TIERS).map(k=>`<div class="mut" style="flex:1;min-width:90px">${TIERS[k]}<input type="number" value="${p.prices[k]}" onchange="pr(${p.id},'${k}',+this.value)"></div>`).join("")}</div>`).join("")+`</div>
+ <div class="card"><h2>منتج جديد</h2><input id="pn" placeholder="اسم المنتج"><div><label class="fl">📷 صور المنتج (تقدر تختار أكثر من صورة)<input type="file" accept="image/*" multiple hidden onchange="pv(this)"></label><div id="pvw"></div></div><input id="pst" type="number" min="0" placeholder="الكمية الموجودة في المخزن"><input id="pw1" type="number" placeholder="سعر مخزن الجملة"><input id="ph1" type="number" placeholder="سعر مخزن التوزيع (نص جملة)"><input id="pr1" type="number" placeholder="سعر صاحب المحل"><input id="pp1" type="number" placeholder="سعر الصيدلية"><button onclick="ap()">إضافة</button></div>`}
 const bal=id=>S.orders.filter(o=>o.tid===id&&o.pm==="credit"&&o.status!=="cancel").reduce((s,o)=>s+o.total,0)-S.pays.filter(p=>p.tid===id).reduce((s,p)=>s+p.amount,0);
 const tl=()=>S.traders.find(x=>x.id===S.me.id)||S.me;
 const nn=()=>S.orders.filter(o=>o.status==="new").length, np=()=>S.traders.filter(t=>t.status==="pending").length;
@@ -113,10 +119,20 @@ async function ownerSetup(){const u=$("ou").value.trim(),p=$("op").value,c=$("oc
  try{localStorage.setItem(OK,JSON.stringify({u,s,h:await hp(p,s)}))}catch(e){S.err="المتصفح منع الحفظ";return render()}
  S.err="";S.view="olog";render()}
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&S.view==="olog")(getOwner()?ownerLogin:ownerSetup)()});
+let newImgs=[];
+const imgT=p=>{const a=p.imgs||[];return a.length?`<img class="th" src="${a[0]}" alt="" style="cursor:pointer" onclick="gal(${p.id})">`:`<div class="th ph">📦</div>`};
+function gal(id,i=0){const p=S.products.find(x=>x.id===id),a=(p&&p.imgs)||[];if(!a.length)return;i=(i+a.length)%a.length;let g=$("gv");if(!g){g=document.createElement("div");g.id="gv";g.className="gv";document.body.appendChild(g)}
+ g.innerHTML=`<div class="gb"><img src="${a[i]}" alt=""><div class="gn"><button onclick="gal(${id},${i-1})">›</button><span>${i+1} / ${a.length}</span><button onclick="gal(${id},${i+1})">‹</button><button class="s" onclick="$('gv').remove()">إغلاق</button></div></div>`}
+function shrink(f,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const m=420,s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",0.72))};im.onerror=()=>cb("");im.src=r.result};r.onerror=()=>cb("");r.readAsDataURL(f)}
+function many(i,cb){const fs=Array.from(i.files).slice(0,6),out=[];if(!fs.length)return;let n=0;fs.forEach((f,k)=>shrink(f,d=>{if(d)out[k]=d;if(++n===fs.length)cb(out.filter(Boolean))}))}
+function pv(i){many(i,a=>{newImgs=newImgs.concat(a).slice(0,6);$("pvw").innerHTML=newImgs.map(s=>`<img class="th" src="${s}" alt="">`).join("")})}
+function addImgs(id,i){many(i,a=>{const p=S.products.find(p=>p.id===id);p.imgs=(p.imgs||[]).concat(a).slice(0,6);save();render()})}
+function delImg(id,j){const p=S.products.find(p=>p.id===id);p.imgs.splice(j,1);save();render()}
+function stk(id,v){S.products.find(p=>p.id===id).stock=Math.max(0,Math.floor(v)||0);save()}
 function tr(id,s){S.traders.find(t=>t.id===id).status=s;save();render()}
 function pr(id,k,v){S.products.find(p=>p.id===id).prices[k]=v;save()}
 function tt(id,v){S.traders.find(t=>t.id===id).tier=v;save()}
 function dp(id){S.products=S.products.filter(p=>p.id!==id);save();render()}
-function ap(){const n=$("pn").value.trim(),w=+$("pw1").value,h=+$("ph1").value,r=+$("pr1").value,q=+$("pp1").value;if(!n||!w||!h||!r||!q){S.err="اكتب الاسم والأربع أسعار";return alert0()}S.products.push({id:Date.now(),name:n,prices:{w,h,r,p:q}});save();render()}
+function ap(){const n=$("pn").value.trim(),w=+$("pw1").value,h=+$("ph1").value,r=+$("pr1").value,q=+$("pp1").value;if(!n||!w||!h||!r||!q){S.err="اكتب الاسم والأربع أسعار";return alert0()}S.products.push({id:Date.now(),name:n,imgs:newImgs,stock:Math.max(0,Math.floor(+$("pst").value)||0),prices:{w,h,r,p:q}});newImgs=[];save();render()}
 function alert0(){const e=document.createElement("div");e.className="err";e.textContent=S.err;$("pn").before(e)}
 load();render();
