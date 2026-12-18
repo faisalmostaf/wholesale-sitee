@@ -1,0 +1,23 @@
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#6b7480;--pri:#0f766e;--pt:#fff;--bd:#e3e6ea;--bad:#b42318;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--card:#1d2226;--tx:#eef1f4;--mut:#9aa4af;--pri:#2dd4bf;--pt:#06201c;--bd:#2c3339;--bad:#f97066}}
+:root[data-theme="dark"]{--bg:#14171a;--card:#1d2226;--tx:#eef1f4;--mut:#9aa4af;--pri:#2dd4bf;--pt:#06201c;--bd:#2c3339;--bad:#f97066}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Tahoma,Arial,sans-serif;line-height:1.6}
+header{background:var(--card);border-bottom:1px solid var(--bd);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:18px;margin:0}h2{font-size:16px;margin:0 0 10px}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+input,select{width:100%;padding:10px;margin:4px 0 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button{background:var(--pri);color:var(--pt);border:0;border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}
+button.s{background:transparent;color:var(--pri);border:1px solid var(--pri)}
+button.d{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--bd)}
+.row:last-child{border:0}
+.mut{color:var(--mut);font-size:13px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.tabs button.on{background:var(--pri);color:var(--pt);border-color:var(--pri)}
+.q{width:70px;margin:0;display:inline-block}
+.err{color:var(--bad);font-size:14px}
+.tbl{overflow-x:auto}
+#bn{position:sticky;top:0;z-index:5}.bnr{background:var(--pri);color:var(--pt);padding:10px 16px;text-align:center}.badge{background:var(--bad);color:#fff;border-radius:10px;padding:0 7px;font-size:12px;margin-inline-start:4px}
