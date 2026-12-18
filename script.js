@@ -1,18 +1,15 @@
 const MIN_ORDER=500;
 let S={products:[],traders:[],orders:[],pays:[],cfg:{n:5,pct:5,days:7},me:null,view:"login",tab:"cat",cart:{},err:"",pm:"cash",note:""};
 const KEY="wholesale-demo-v1";
-function load(){try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);S.products=d.products||[];S.traders=d.traders||[];S.orders=d.orders||[];S.pays=d.pays||[];S.cfg=Object.assign(S.cfg,d.cfg||{});}}catch(e){}
- if(!S.products.length)S.products=[{id:1,name:"شامبو إيفا 400 مل (كرتونة 12)",prices:{w:450,h:480,r:520}},{id:2,name:"صابون فيرتيكس (كرتونة 24)",prices:{w:340,h:360,r:390}},{id:3,name:"كريم ستارفيل (كرتونة 20)",prices:{w:600,h:640,r:690}}];
- S.products.forEach(p=>{if(!p.prices)p.prices={w:p.price,h:p.price,r:p.price};if(p.prices.p==null)p.prices.p=p.prices.r;if(!p.imgs)p.imgs=p.img?[p.img]:[];if(p.stock==null)p.stock=p.id<=3?50:0});
- S.traders.forEach(t=>{if(!t.tier)t.tier=t.type==="مخزن"?"h":"r";if(t.limit==null)t.limit=0});}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({products:S.products,traders:S.traders,orders:S.orders,pays:S.pays,cfg:S.cfg}))}catch(e){notify("المساحة المتاحة في المتصفح خلصت، قلّل عدد أو حجم الصور")}}
+function load(){}
+function save(){if(window.FB)FB.sync()}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ST={new:"جديد",prep:"مؤكد (قيد التجهيز)",done:"تم التسليم",cancel:"ملغي"};
 const TIERS={w:"مخزن جملة",h:"مخزن توزيع (نص جملة)",r:"صاحب محل",p:"صيدلية"};
 const pz=p=>p.prices[S.me.tier]||0;
 function go(v,t){S.view=v;if(t)S.tab=t;S.err="";render()}
-function logout(){S.me=null;S.cart={};go("login")}
+function logout(){if(window.FB)FB.logout();S.me=null;S.cart={};S.products=[];S.traders=[];S.orders=[];S.pays=[];go("login")}
 function render(){
  $("brand").innerHTML=logo(30,"h")+"<span>الربيع</span>";document.body.classList.toggle("lgn",["login","register","olog"].includes(S.view));
  $("hd").innerHTML=S.me?`<span class="mut">${esc(S.me.name||"صاحب المخزن")}</span> <button class="s" onclick="logout()">خروج</button>`:"";
@@ -39,22 +36,17 @@ function regV(){return heroV()+`<div class="card lg"><h2>تسجيل تاجر ج�
  <label>كلمة السر</label><input id="rw" type="password">
  <div class="err">${S.err}</div>
  <button onclick="doReg()">إرسال الطلب</button> <button class="s" onclick="go('login')">رجوع</button></div>`}
-function doReg(){const v=i=>$(i).value.trim();
+async function doReg(){const v=i=>$(i).value.trim();
  if(!v("rn")||!v("rp")||!v("rw")||!v("ro")){S.err="كمّل البيانات الأساسية";return render()}
- if(S.traders.some(t=>t.phone===v("rp"))){S.err="الرقم ده مسجل قبل كده";return render()}
- S.traders.push({id:Date.now(),name:v("rn"),owner:v("ro"),phone:v("rp"),addr:v("ra"),tier:$("rt").value,pw:v("rw"),status:"pending"});
- save();S.err="";S.view="login";render();$("app").insertAdjacentHTML("afterbegin",`<div class="card">تم إرسال طلبك. هنتواصل معاك بعد المراجعة.</div>`)}
-function doLogin(){const t=S.traders.find(t=>t.phone===$("ph").value.trim()&&t.pw===$("pw").value);
- if(!t){S.err="بيانات غلط";return render()}
- if(t.status==="pending"){S.err="حسابك لسه تحت المراجعة";return render()}
- if(t.status==="blocked"){S.err="الحساب موقوف";return render()}
- S.me=t;go("trader","cat")}
+ if(v("rw").length<6){S.err="كلمة السر 6 حروف على الأقل";return render()}
+ const e=await FB.register({name:v("rn"),owner:v("ro"),phone:v("rp"),addr:v("ra"),tier:$("rt").value,pw:v("rw")});
+ if(e){S.err=e;return render()}
+ S.err="";S.view="login";render();$("app").insertAdjacentHTML("afterbegin",`<div class="card">تم إرسال طلبك. هنتواصل معاك بعد المراجعة.</div>`)}
+async function doLogin(){S.err=await FB.login($("ph").value.trim(),$("pw").value)||"";render()}
 async function ownerLogin(){if(Date.now()<lockUntil){S.err="محاولات كتير غلط، استنى نص دقيقة وجرّب تاني";return render()}
- const o=getOwner(),u=$("ou").value.trim(),p=$("op").value;
- if(!o||u!==o.u||await hp(p,o.s)!==o.h){fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0}S.err="اسم المستخدم أو كلمة السر غلط";return render()}
- fails=0;
- try{Notification.requestPermission()}catch(e){}
- S.me={name:"صاحب المخزن",owner:true};go("owner","orders")}
+ const e=await FB.ownerLogin($("ou").value.trim(),$("op").value);
+ if(e){fails++;if(fails>=5){lockUntil=Date.now()+30000;fails=0}S.err=e;return render()}
+ fails=0}
 /* trader */
 function cartTotal(){return S.products.reduce((s,p)=>s+(S.cart[p.id]||0)*pz(p),0)}
 function traderV(){
@@ -103,13 +95,9 @@ function lm(id,v){S.traders.find(t=>t.id===id).limit=v;save()}
 function addPay(id){const v=+$("pay"+id).value;if(!(v>0))return;S.pays.push({id:Date.now(),tid:id,amount:v,date:new Date().toLocaleDateString("ar-EG")});save();render()}
 function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start();setTimeout(()=>{o.stop();a.close()},250)}catch(e){}}
 function notify(m){$("bn").innerHTML=`<div class="bnr">🔔 ${esc(m)} <button class="s" onclick="this.parentNode.remove()">تمام</button></div>`;beep();try{if(window.Notification&&Notification.permission==="granted")new Notification(m)}catch(e){}}
-window.addEventListener("storage",e=>{if(e.key!==KEY)return;const n=S.orders.length,t=S.traders.length,sig=()=>S.me&&!S.me.owner?JSON.stringify(S.orders.filter(o=>o.tid===S.me.id).map(o=>o.status)):"",b=sig();load();
- if(S.me&&!S.me.owner)S.me=S.traders.find(x=>x.id===S.me.id)||S.me;
- if(S.me&&S.me.owner){if(S.orders.length>n)notify("وصل طلب جديد من "+S.orders[S.orders.length-1].tname);else if(S.traders.length>t)notify("تاجر جديد مستني موافقتك")}
- else if(S.me&&b!==sig())notify("حالة طلبك اتحدّثت");
- render()});
+
 const OK="wholesale-owner-v1";let fails=0,lockUntil=0;
-const getOwner=()=>{try{return JSON.parse(localStorage.getItem(OK))}catch(e){return null}};
+const getOwner=()=>true;
 async function hp(pw,salt){const en=new TextEncoder(),k=await crypto.subtle.importKey("raw",en.encode(pw),"PBKDF2",false,["deriveBits"]),b=await crypto.subtle.deriveBits({name:"PBKDF2",salt:en.encode(salt),iterations:100000,hash:"SHA-256"},k,256);return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("")}
 function ologV(){if(!getOwner())return heroV()+`<div class="card lg"><h2>إنشاء حساب صاحب المخزن</h2><p class="mut">أول مرة: اعمل اسم مستخدم وكلمة سر، وهما اللي هيدخّلوك الإدارة بعد كده.</p><label>اسم المستخدم</label><input id="ou" autocomplete="username"><label>كلمة السر (6 حروف على الأقل)</label><input id="op" type="password" autocomplete="new-password"><label>تأكيد كلمة السر</label><input id="oc" type="password" autocomplete="new-password"><div class="err">${S.err}</div><button onclick="ownerSetup()">إنشاء الحساب</button> <button class="s" onclick="go('login')">رجوع</button></div>`;
  return heroV()+`<div class="card lg"><h2>دخول صاحب المخزن</h2><label>اسم المستخدم</label><input id="ou" autocomplete="username"><label>كلمة السر</label><input id="op" type="password" autocomplete="current-password"><div class="err">${S.err}</div><button onclick="ownerLogin()">دخول</button> <button class="s" onclick="go('login')">رجوع</button></div>`}
